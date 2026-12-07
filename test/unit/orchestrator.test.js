@@ -1160,3 +1160,88 @@ test("stanza marker splits a labelled section", function() {
     assert.ok(j >= 0, JSON.stringify(plain));
     assert.notEqual(plain[j + 1], "", "no blank line with a plain comma: " + JSON.stringify(plain));
 });
+
+// ========================================
+// D.C. back to a stanza that leads into a repeated chorus with two endings (Tres veces guapa)
+// ========================================
+
+// Bars of 960 ticks: intro, stanza (two verses), |: chorus | "y" | 1st ending ¡Guapa! | rest :|
+// 2nd ending ¡Guapa! | D.C. with its repeats. The chords are annotations, as in the score.
+function daCapoIntoRepeatData() {
+    function ann(tick, chord) { return { tick: tick, chord: "{" + chord + "}", isText: true }; }
+    return {
+        title: "",
+        syllables: [
+            syl(960, 0, "uno.", "single", { durationQ: 2 }),
+            syl(960, 1, "dos.", "single", { durationQ: 2 }),
+            syl(1920, 0, "Coro;", "single"),
+            syl(1920, 1, "Canto;", "single"),
+            syl(3360, 0, "y", "single", { durationQ: 0.5 }),
+            syl(3360, 1, "y", "single", { durationQ: 0.5 }),
+            syl(3840, 0, "¡Guapa!", "single"),
+            syl(3840, 1, "¡Guapa!", "single"),
+            syl(5760, 0, "¡Guapa!", "single"),
+            syl(5760, 1, "¡Guapa!", "single")
+        ],
+        chords: [ann(0, "mim"), ann(960, "Si7"), ann(1920, "MI"), ann(2880, "Si7"), ann(3840, "MI"),
+                 ann(4800, "Si7"), ann(5760, "MI")],
+        repeats: [{ startTick: 1920, endTick: 5760, repeatCount: 2 }],
+        voltas: [{ startTick: 3840, endTick: 5760, endingList: [1] }, { startTick: 5760, endTick: 7680, endingList: [2] }],
+        markers: [],
+        jumps: [{ tick: 6720, jumpTo: "start", playUntil: "end", continueAt: "", playRepeats: true }],
+        systemTexts: [{ tick: 0, text: "Intro" }, { tick: 960, text: "Estrofa #" }, { tick: 1920, text: "Estribillo" }],
+        barlines: [{ tick: 5760, type: "endRepeat" }],
+        lastTick: 7680,
+        division: 480,
+        fullRepeat: true
+    };
+}
+
+test("D.C. back to a stanza before a repeat sings the stanza's next verse", function() {
+    var out = orch.processExtraction(daCapoIntoRepeatData()).replace(/​/g, "");
+    var first = out.indexOf("Uno.");
+    var second = out.indexOf("Dos.");
+    assert.ok(first >= 0 && second > first, "the second visit sings verse 1: " + out);
+    assert.equal(out.split("Uno.").length - 1, 1, "verse 0 is sung once: " + out);
+});
+
+test("D.C. replay puts the intro before the stanza it replays, not at the end", function() {
+    var out = orch.processExtraction(daCapoIntoRepeatData()).replace(/​/g, "");
+    var intros = out.split("- INTRO -").length - 1;
+    assert.equal(intros, 2, "the intro is played again after the D.C.: " + out);
+    var secondIntro = out.lastIndexOf("- INTRO -");
+    assert.ok(secondIntro < out.indexOf("Dos."), "the second intro comes before the replayed stanza: " + out);
+    assert.ok(!/- ESTROFA -\s*$/.test(out.trim() + "\n") && !/\{mim\}\s*$/.test(out.trim()),
+        "nothing is left over at the end: " + out);
+});
+
+test("a pass that skips the first ending takes no chord from it", function() {
+    var out = orch.processExtraction(daCapoIntoRepeatData()).replace(/​/g, "");
+    // The second pass goes from "y" (over Si7) straight to the second ending: MI over ¡Guapa!,
+    // and the Si7 of the first ending's rest bar is not heard
+    var lines = out.split("\n");
+    var canto = lines.findIndex(function(l) { return l.indexOf("Canto") >= 0; });
+    assert.ok(canto > 0, out);
+    var guapa = canto + lines.slice(canto).findIndex(function(l) { return l.indexOf("¡Guapa!") >= 0; });
+    var chordLine = lines[guapa - 1] || "";
+    var lyric = lines[guapa];
+    assert.equal((chordLine.match(/\{Si7\}/g) || []).length, 0, "no Si7 from the first ending: \n" + chordLine + "\n" + lyric);
+    assert.equal((chordLine.match(/\{MI\}/g) || []).length, 1, "one MI, over ¡Guapa!: \n" + chordLine + "\n" + lyric);
+});
+
+test("the second pass of a repeat with one label of its own does not repeat it", function() {
+    // Intro and Estrofa come before the |: and do not count: the chorus is the only label
+    // inside the repeat, so its second pass has no heading of its own (spec 1.4)
+    var out = orch.processExtraction(daCapoIntoRepeatData()).replace(/​/g, "");
+    var firstExecution = out.substring(0, out.indexOf("Dos."));
+    var between = firstExecution.substring(firstExecution.indexOf("Coro"), firstExecution.indexOf("Canto"));
+    assert.equal(between.indexOf("- ESTRIBILLO -"), -1, "no heading between the two passes: " + out);
+});
+
+test("compact mode leaves out the intro a plain D.C. plays again", function() {
+    var data = daCapoIntoRepeatData();
+    data.fullRepeat = false;
+    var out = orch.processExtraction(data).replace(/​/g, "");
+    assert.equal(out.split("- INTRO -").length - 1, 1, "the intro is shown once, at the top: " + out);
+    assert.ok(out.indexOf("Dos.") > 0, out);
+});
