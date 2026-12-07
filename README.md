@@ -120,7 +120,7 @@ Every option in the dialog is remembered between sessions, under the `LyricsExtr
 | Lyrics only | Omit the chord lines, keeping lyrics and section labels |
 | Orphan lyrics | Print the lyric lines no pass of the score sings |
 | Staff texts | Include staff text, expressions and play techniques on the chord line |
-| Fit in 1 page, Line numbers, No chord diagrams | The PDF options below |
+| Columns, Fit in 1 page, Line numbers, No chord diagrams | The PDF options below |
 | Header, Footer | The PDF header and footer text |
 | Scores directory | Where the plugin reads a `.mscz` from to find its chord diagrams |
 | Split into syllables | Add lyrics tab: split the words, or leave them whole |
@@ -131,6 +131,7 @@ Every option in the dialog is remembered between sessions, under the `LyricsExtr
 |--------|-------------|
 | Header | Right-aligned text on every PDF page (e.g. group name) |
 | Footer | Centered text at the bottom of every page |
+| Columns | One column, two, or Auto: two when every line fits half the page and the letters come out no smaller than in one column. A stanza is never split between columns, and the two are balanced. The chords of an intro or interlude, with no words under them, go on two lines when they are wider than a column |
 | Fit in 1 page | Auto-fit to one page (reduces gaps first, then font size) |
 | Line numbers | Sequential numbers on lyric lines |
 | No chord diagrams | Omit fretboard diagrams from the header |
@@ -243,6 +244,7 @@ node cli/index.js song.mscz --chords-only             # chord progression only
 | `--footer <name>` | Centered footer on last PDF page |
 | `--numbers` | Add line numbers in PDF |
 | `--page <format>` | PDF page shape: `a4` (default), `ipad`, `tablet` |
+| `--columns <n>` | PDF columns: `1` (default), `2`, `auto` (two when they fit) |
 | `--no-diagrams` | Omit fretboard diagrams from PDF |
 | `--chords-only` | Force chord-only mode (ignore lyrics) |
 | `--lyrics-only` | Output lyrics without chord lines above |

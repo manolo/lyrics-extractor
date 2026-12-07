@@ -92,6 +92,8 @@ var strings = {
     "pdf.groupName": "Group name",
     "pdf.onePage": "Fit in 1 page",
     "pdf.pageFormat": "Page",
+    "pdf.columns": "Columns",
+    "pdf.columnsAuto": "Auto",
     "pdf.lineNumbers": "Line num.",
     "pdf.noDiagrams": "No chord diagrams",
 
@@ -228,6 +230,11 @@ var strings = {
         + "proportions of those screens, so a sheet shown on one leaves no band of nothing down the "
         + "sides. Nothing is made smaller: the page is narrower, so a reader fitting it to the screen "
         + "shows the words larger.",
+    "help.columns.label": "Columns",
+    "help.columns.body": "Lay the lyrics out in one or two columns. Two keep each stanza whole and "
+        + "balance the columns. Auto takes two when every line fits half the page and the song "
+        + "keeps letters at least as large as one column would give it: short verses no longer "
+        + "leave the right half of the page empty.",
     "help.onePage.label": "Fit in 1 page",
     "help.onePage.body": "Reduce spacing and font size to fit on one page. Prioritizes keeping the font " +
         "readable by reducing gaps first.",

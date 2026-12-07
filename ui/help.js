@@ -30,7 +30,7 @@ var SECTIONS = [
         "help.orphanLyrics"
     ], scoresDirAfter: true },
     { heading: "help.heading.pdf", rows: [
-        "help.pdfHeader", "help.pdfFooter", "help.pageFormat", "help.onePage", "help.lineNumbers",
+        "help.pdfHeader", "help.pdfFooter", "help.pageFormat", "help.columns", "help.onePage", "help.lineNumbers",
         "help.noDiagrams"
     ] },
     { heading: "help.heading.addLyrics", rows: [

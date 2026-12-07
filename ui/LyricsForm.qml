@@ -51,7 +51,7 @@ MuseScore {
     description: "Lyrics tools for vocal scores: synalepha formatting, lyrics+chords export"
     version: "1.0.0"
     pluginType: "dialog"
-    width: 800
+    width: 960
     height: 880
 
     property bool hasSelection: false
@@ -88,6 +88,7 @@ MuseScore {
         property bool lineNumbers: false
         property bool noDiagrams: false
         property string pageFormat: "a4"
+        property string columns: "1"
         property string pdfHeader: ""
         property string pdfFooter: ""
         property string scoresDirectory: ""
@@ -687,6 +688,7 @@ MuseScore {
             onePage: settings.onePage,
             lineNumbers: settings.lineNumbers,
             page: settings.pageFormat,
+            columns: settings.columns,
             fretDiagrams: settings.noDiagrams ? [] : extractedFretDiagrams
         };
         var pdfContent = PdfWriter.generatePdf(content, pdfOptions);
@@ -1436,6 +1438,21 @@ MuseScore {
                                             onActivated: settings.pageFormat = formats[index]
                                         }
 
+                                        // One column, two, or two only when the verses are short enough
+                                        Text {
+                                            text: t("pdf.columns")
+                                            color: systemPalette.windowText
+                                        }
+
+                                        ComboBox {
+                                            id: columnsCombo
+                                            Layout.preferredWidth: 80
+                                            model: ["1", "2", t("pdf.columnsAuto")]
+                                            property var values: ["1", "2", "auto"]
+                                            currentIndex: Math.max(0, values.indexOf(settings.columns))
+                                            onActivated: settings.columns = values[index]
+                                        }
+
                                         Item { Layout.fillWidth: true }
 
                                         Button {
@@ -1846,6 +1863,7 @@ MuseScore {
         splitCheck.checked = settings.addSplit;
         synalephaCheck.checked = settings.addSynalepha;
         pageFormatCombo.currentIndex = Math.max(0, pageFormatCombo.formats.indexOf(settings.pageFormat));
+        columnsCombo.currentIndex = Math.max(0, columnsCombo.values.indexOf(settings.columns));
         headerField.text = settings.pdfHeader;
         footerField.text = settings.pdfFooter;
     }

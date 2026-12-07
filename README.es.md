@@ -129,6 +129,7 @@ Todas las opciones del dialogo se recuerdan entre sesiones, bajo la categoria `L
 |--------|-------------|
 | Cabecera | Texto alineado a la derecha en cada pagina (ej: nombre del grupo) |
 | Pie de pagina | Texto centrado al pie de cada pagina (ej: nombre de la banda) |
+| Columnas | Una columna, dos, o Auto: dos cuando todas las lineas caben en media pagina y la letra no sale mas pequeña que en una columna. Una estrofa nunca se parte entre columnas, y las dos se equilibran. Los acordes de una intro o un interludio, sin letra debajo, pasan a dos lineas cuando no caben en la columna |
 | Condensar en 1 pagina | Reduce espaciado y fuente para caber en una pagina (prioriza mantener fuente legible) |
 | Num. linea | Numeros secuenciales en lineas de letra |
 | Sin diagramas de acordes | Omitir diagramas de trastes de la cabecera |
@@ -241,6 +242,7 @@ node cli/index.js cancion.mscz --chords-only                # solo progresion de
 | `--footer <nombre>` | Texto centrado al pie de cada pagina |
 | `--numbers` | Numeros de linea en PDF |
 | `--page <formato>` | Forma de la pagina del PDF: `a4` (por defecto), `ipad`, `tablet` |
+| `--columns <n>` | Columnas del PDF: `1` (por defecto), `2`, `auto` (dos cuando caben) |
 | `--no-diagrams` | Omitir diagramas de trastes del PDF |
 | `--chords-only` | Forzar modo solo acordes (ignorar letras) |
 | `--lyrics-only` | Solo letra sin lineas de acordes |

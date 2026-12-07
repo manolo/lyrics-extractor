@@ -432,3 +432,151 @@ test("generatePdf still draws a song too long for any one page", function() {
     assert.ok(pageCount(result) > 1, "it does not pretend to have fitted");
     assert.ok(result.indexOf("ESTROFA 40") >= 0, "and the last stanza is printed");
 });
+
+// Every piece of text drawn, with where it was drawn: "BT /F1 9 Tf <rgb> rg x y Td (text) Tj"
+function drawnTexts(pdfText) {
+    var out = [];
+    var re = /\/(F\d) ([\d.]+) Tf\n[\d. ]+ rg\n([\d.-]+) ([\d.-]+) Td\n\((.*)\) Tj/g;
+    var m;
+    while ((m = re.exec(pdfText)) !== null) {
+        out.push({ font: m[1], size: parseFloat(m[2]), x: parseFloat(m[3]), y: parseFloat(m[4]), text: m[5] });
+    }
+    return out;
+}
+
+// A song of short verses, as a pasodoble is: the widest line takes less than half the page
+function shortVerseSong(stanzas) {
+    var out = "PASODOBLE DE LA TUNA\n\n";
+    for (var s = 0; s < stanzas; s++) {
+        out += "- ESTROFA " + (s + 1) + " -\n";
+        for (var l = 0; l < 8; l++) {
+            out += M + "         La7\nSopistas de antiguos dias,\n";
+        }
+        out += "\n";
+    }
+    return out;
+}
+
+test("generatePdf draws two columns when asked", function() {
+    var result = pdf.generatePdf(shortVerseSong(4), { onePage: true, columns: "2" });
+    var lyrics = drawnTexts(result).filter(function(t) { return t.text.indexOf("Sopistas") === 0; });
+    var right = lyrics.filter(function(t) { return t.x > 595 / 2; });
+    assert.ok(right.length > 0 && right.length < lyrics.length, "part of the lines go to the right column");
+    lyrics.forEach(function(t) {
+        assert.ok(t.x + t.text.length * t.size * 0.6 <= 595 - 50 + 0.1, "inside the right margin: " + t.x);
+    });
+});
+
+test("generatePdf keeps a stanza in one column", function() {
+    var result = pdf.generatePdf(shortVerseSong(4), { onePage: true, columns: "2" });
+    var texts = drawnTexts(result);
+    var label = null;
+    texts.forEach(function(t) {
+        if (t.font === "F3" && t.text.indexOf("ESTROFA") === 0) { label = t; return; }
+        if (label && t.text.indexOf("Sopistas") === 0) assert.equal(t.x, label.x, "a line of " + label.text + " moved column");
+    });
+});
+
+test("generatePdf balances the two columns", function() {
+    var result = pdf.generatePdf(shortVerseSong(4), { onePage: true, columns: "2" });
+    var labels = drawnTexts(result).filter(function(t) { return t.text.indexOf("ESTROFA") === 0; });
+    var left = labels.filter(function(t) { return t.x < 595 / 2; });
+    assert.equal(left.length, 2, "four equal stanzas split two and two");
+});
+
+test("generatePdf goes on numbering in the second column, inside the gap", function() {
+    var result = pdf.generatePdf(shortVerseSong(4), { onePage: true, columns: "2", lineNumbers: true });
+    var texts = drawnTexts(result);
+    var first = texts.filter(function(t) { return t.text.indexOf("Sopistas") === 0 && t.x > 595 / 2; })[0];
+    var number = texts.filter(function(t) {
+        return t.y === first.y && t.x < first.x && t.x > 595 / 2 - 24 && /^\s*\d+$/.test(t.text);
+    })[0];
+    assert.equal(number.text.trim(), "17", "the right column carries on from the left one");
+    var lastLeft = texts.filter(function(t) { return t.x < 595 / 2 && t.text.indexOf("Sopistas") === 0; });
+    assert.ok(number.x + number.text.length * number.size * 0.6 < first.x, "the number sits in the gap");
+    assert.ok(number.x > lastLeft[0].x + 26 * lastLeft[0].size * 0.6, "and clear of the left column");
+});
+
+test("generatePdf keeps one column when a line does not fit half the page", function() {
+    // 70 characters: wider than half an A4 even at the smallest size
+    var wide = shortVerseSong(2).replace(/Sopistas de antiguos dias,/g,
+        "cuando la noche se viste de luna y plata, la tuna canta bajo tu balcon,");
+    ["2", "auto"].forEach(function(columns) {
+        var texts = drawnTexts(pdf.generatePdf(wide, { onePage: true, columns: columns }));
+        texts.forEach(function(t) { assert.ok(t.x < 595 / 2, columns + " put a line in a second column"); });
+    });
+});
+
+test("generatePdf auto takes two columns for short verses and one for long ones", function() {
+    var shortSong = drawnTexts(pdf.generatePdf(shortVerseSong(6), { onePage: true, columns: "auto" }));
+    assert.ok(shortSong.some(function(t) { return t.x > 595 / 2; }), "short verses fill the right half");
+    var longOne = drawnTexts(pdf.generatePdf(longSong(6), { onePage: true, columns: "auto" }));
+    assert.ok(longOne.every(function(t) { return t.x < 595 / 2; }), "long verses stay in one column");
+});
+
+test("generatePdf auto never takes letters smaller than one column would need", function() {
+    var one = lyricFont(pdf.generatePdf(shortVerseSong(6), { onePage: true }));
+    var auto = lyricFont(pdf.generatePdf(shortVerseSong(6), { onePage: true, columns: "auto" }));
+    assert.ok(auto >= one, "auto " + auto + "pt against " + one + "pt");
+});
+
+test("generatePdf draws one column unless asked for more", function() {
+    var texts = drawnTexts(pdf.generatePdf(shortVerseSong(6), { onePage: true }));
+    assert.ok(texts.every(function(t) { return t.x < 595 / 2; }));
+});
+
+test("generatePdf keeps the title clear of the first label when the gaps are tightest", function() {
+    // Long enough to need every gap reduction, which used to put the title on top of the label
+    var result = pdf.generatePdf(longSong(8), { onePage: true });
+    var texts = drawnTexts(result);
+    var title = texts.filter(function(t) { return t.text === "HORAS DE RONDA"; })[0];
+    var label = texts.filter(function(t) { return t.text === "ESTROFA 1"; })[0];
+    assert.ok(title.y - label.y >= label.size, "title at " + title.y + ", label at " + label.y);
+});
+
+test("generatePdf auto keeps one column for a song that fits as it is", function() {
+    var texts = drawnTexts(pdf.generatePdf(shortVerseSong(1), { onePage: true, columns: "auto" }));
+    assert.ok(texts.every(function(t) { return t.x < 595 / 2; }), "nothing to gain from a second column");
+});
+
+test("wrapChordLine splits a progression evenly between chords", function() {
+    var parts = pdf.wrapChordLine(M + "Rem  La7  Rem  La7  Rem  La7  Rem  La7  Rem", 30);
+    assert.deepEqual(parts, [M + "Rem  La7  Rem  La7  Rem", M + "La7  Rem  La7  Rem"]);
+    assert.deepEqual(pdf.wrapChordLine(M + "Rem  La7", 30), [M + "Rem  La7"]);
+});
+
+test("wrapChordLine never splits an annotation", function() {
+    assert.equal(pdf.wrapChordLine(M + "Rem  {da capo al fine}  La7", 12), null);
+    assert.deepEqual(pdf.wrapChordLine(M + "Rem  {da capo}  La7", 14), [M + "Rem  {da capo}", M + "La7"]);
+});
+
+test("generatePdf puts a wide intro on two lines in a column, not the verses", function() {
+    var intro = "- INTRO -\n" + M + "Rem  La7  Rem  La7  Rem  La7  Rem  La7  Rem  La7  Rem  La7\n\n";
+    var song = shortVerseSong(4).replace("\n\n", "\n\n" + intro);
+    var texts = drawnTexts(pdf.generatePdf(song, { onePage: true, columns: "2" }));
+    var chords = texts.filter(function(t) { return /^Rem /.test(t.text) || /^La7 /.test(t.text); });
+    assert.equal(chords.length, 2, "the intro chords take two lines");
+    assert.equal(chords[0].x, chords[1].x);
+    assert.ok(chords[1].y < chords[0].y);
+    var right = texts.filter(function(t) { return t.text.indexOf("Sopistas") === 0 && t.x > 595 / 2; });
+    assert.ok(right.length > 0, "still two columns");
+});
+
+test("generatePdf moves a long title down below the header", function() {
+    var song = shortVerseSong(2).replace("PASODOBLE DE LA TUNA", "PASODOBLE DE LA TUNA DE ALCALA DE HENARES");
+    var header = "Autor: Diego Perez. Arreglos: Manuel Carrasco";
+    var texts = drawnTexts(pdf.generatePdf(song, { onePage: true, header: header }));
+    var title = texts.filter(function(t) { return t.text.indexOf("PASODOBLE") === 0; })[0];
+    var head = texts.filter(function(t) { return t.text === header; })[0];
+    assert.ok(title.y + title.size * 0.92 + 6 < head.y - 2, "accented capitals end well under the header");
+    var shortTitle = drawnTexts(pdf.generatePdf(shortVerseSong(2), { onePage: true, header: header }))
+        .filter(function(t) { return t.text.indexOf("PASODOBLE") === 0; })[0];
+    assert.equal(shortTitle.y, 842 - 45, "a short title keeps its place");
+});
+
+test("generatePdf spreads a song with room to spare on its page", function() {
+    var texts = drawnTexts(pdf.generatePdf(shortVerseSong(1), { onePage: true }));
+    var title = texts.filter(function(t) { return t.text.indexOf("PASODOBLE") === 0; })[0];
+    var label = texts.filter(function(t) { return t.text === "ESTROFA 1"; })[0];
+    assert.ok(title.y - label.y > 16 * 1.5, "more than the plain title gap: " + (title.y - label.y));
+});
